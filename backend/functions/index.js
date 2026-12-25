@@ -121,3 +121,44 @@ exports.dailyReminders = onSchedule(
 exports.reminderDryRun = onRequest({ region: "asia-south1" }, async (req, res) => {
   try { res.json(await run(true)); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
 });
+
+/* ------------------------------------------------------------------
+ * Monthly backup email (optional, server side)
+ * Runs on the 1st of every month at 08:00 IST. Loads the society data and
+ * emails it as a JSON attachment to the backup address saved in the app
+ * (Settings -> Monthly backup -> email), or to BACKUP_TO if the app has none.
+ * Needs SMTP secrets (Gmail app password works): SMTP_HOST, SMTP_USER, SMTP_PASS.
+ * STATUS: written but NOT deployed or tested.
+ * ------------------------------------------------------------------ */
+const SMTP_HOST = defineSecret("SMTP_HOST");   // e.g. smtp.gmail.com
+const SMTP_USER = defineSecret("SMTP_USER");   // sending mailbox
+const SMTP_PASS = defineSecret("SMTP_PASS");   // app password
+
+async function sendBackup() {
+  const nodemailer = require("nodemailer");
+  const society = await loadSociety();
+  const to = society.bakMail || process.env.BACKUP_TO;
+  if (!to) throw new Error("No backup email set (Settings -> Monthly backup)");
+  const prev = new Date(Date.now() + 5.5 * 3600 * 1000);
+  prev.setUTCDate(1);
+  prev.setUTCMonth(prev.getUTCMonth() - 1);
+  const key = monthKey(prev);
+  const json = JSON.stringify(society);
+  const t = nodemailer.createTransport({
+    host: SMTP_HOST.value(), port: 465, secure: true,
+    auth: { user: SMTP_USER.value(), pass: SMTP_PASS.value() },
+  });
+  await t.sendMail({
+    from: SMTP_USER.value(), to,
+    subject: "Vaishno Pearl backup - " + monthLabel(key),
+    text: "Automatic monthly backup of the Vaishno Pearl society data (" + monthLabel(key) +
+          ").\nKeep this file safe. It contains society and member details.",
+    attachments: [{ filename: "VaishnoPearl-Backup-" + key + ".json", content: json, contentType: "application/json" }],
+  });
+  return { to, key, bytes: json.length };
+}
+
+exports.monthlyBackupEmail = onSchedule(
+  { schedule: "0 8 1 * *", timeZone: "Asia/Kolkata", region: "asia-south1", secrets: [SMTP_HOST, SMTP_USER, SMTP_PASS] },
+  async () => { console.log("backup sent", await sendBackup()); }
+);

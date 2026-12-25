@@ -33,3 +33,14 @@ and sends nothing. Only on the 5th-10th it returns results; outside that it says
 - Turn it off any time: `firebase functions:delete dailyReminders --region asia-south1`.
 - SMS instead of WhatsApp needs DLT registration in India; ask me and I will add a provider.
 - Keep the app's in-app reminder list too: it is the backup if the server is off.
+
+
+## Optional: automatic monthly backup email
+`monthlyBackupEmail` emails the society data on the 1st of every month at 08:00 IST to the address saved in the app (Settings -> Monthly backup). It needs a sending mailbox:
+```
+firebase functions:secrets:set SMTP_HOST     # smtp.gmail.com
+firebase functions:secrets:set SMTP_USER     # the sending Gmail address
+firebase functions:secrets:set SMTP_PASS     # a Gmail App Password (not your normal password)
+firebase deploy --only functions:monthlyBackupEmail
+```
+Status: written, not deployed or tested. The in-app Monthly backups folder works without any of this.
