@@ -3,12 +3,14 @@
 // and only falls back to the cached copy if the device is offline.
 // This avoids "stuck on an old version" problems for a frequently-updated app.
 
-const CACHE_NAME = 'vaishno-pearl-v8320';
+const CACHE_NAME = 'vaishno-pearl-v8400';
 const PRECACHE_URLS = [
   './index.html',
   './manifest.webmanifest',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './lib/pdf-lib.min.js',
+  './lib/qrcode.js'
 ];
 
 self.addEventListener('install', (event) => {
