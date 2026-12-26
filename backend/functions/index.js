@@ -133,6 +133,7 @@ exports.reminderDryRun = onRequest({ region: "asia-south1" }, async (req, res) =
 const SMTP_HOST = defineSecret("SMTP_HOST");   // e.g. smtp.gmail.com
 const SMTP_USER = defineSecret("SMTP_USER");   // sending mailbox
 const SMTP_PASS = defineSecret("SMTP_PASS");   // app password
+const BACKUP_KEY = defineSecret("BACKUP_KEY"); // any secret word; protects the test URL
 
 async function sendBackup() {
   const nodemailer = require("nodemailer");
@@ -161,4 +162,13 @@ async function sendBackup() {
 exports.monthlyBackupEmail = onSchedule(
   { schedule: "0 8 1 * *", timeZone: "Asia/Kolkata", region: "asia-south1", secrets: [SMTP_HOST, SMTP_USER, SMTP_PASS] },
   async () => { console.log("backup sent", await sendBackup()); }
+);
+
+// Test URL: https://<region>-<project>.cloudfunctions.net/backupEmailNow?key=<BACKUP_KEY>
+exports.backupEmailNow = onRequest(
+  { region: "asia-south1", secrets: [SMTP_HOST, SMTP_USER, SMTP_PASS, BACKUP_KEY] },
+  async (req, res) => {
+    if (req.query.key !== BACKUP_KEY.value()) return res.status(403).send("forbidden");
+    try { res.json(await sendBackup()); } catch (e) { res.status(500).send(String(e.message || e)); }
+  }
 );
